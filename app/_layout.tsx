@@ -1,59 +1,42 @@
-import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
-import 'react-native-reanimated';
+import { Stack, Redirect } from 'expo-router';
+import { AuthProvider, useAuth } from '../lib/AuthContext';
+import { View } from 'react-native';
+import LoadingView from '../components/shared/LoadingView';
 
-import { useColorScheme } from '@/components/useColorScheme';
-
-export {
-  // Catch any errors thrown by the Layout component.
-  ErrorBoundary,
-} from 'expo-router';
-
-export const unstable_settings = {
-  // Ensure that reloading on `/modal` keeps a back button present.
-  initialRouteName: '(tabs)',
-};
-
-// Prevent the splash screen from auto-hiding before asset loading is complete.
-SplashScreen.preventAutoHideAsync();
-
-export default function RootLayout() {
-  const [loaded, error] = useFonts({
-    SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
-    ...FontAwesome.font,
-  });
-
-  // Expo Router uses Error Boundaries to catch errors in the navigation tree.
-  useEffect(() => {
-    if (error) throw error;
-  }, [error]);
-
-  useEffect(() => {
-    if (loaded) {
-      SplashScreen.hideAsync();
-    }
-  }, [loaded]);
-
-  if (!loaded) {
-    return null;
-  }
-
-  return <RootLayoutNav />;
-}
-
-function RootLayoutNav() {
-  const colorScheme = useColorScheme();
-
+// Wrap the app with AuthProvider
+const RootLayout = () => {
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
-      </Stack>
-    </ThemeProvider>
+    <AuthProvider>
+      <RootLayoutInner />
+    </AuthProvider>
   );
 }
+
+// Inner layout handles the Auth/App switch
+const RootLayoutInner = () => {
+  const { session, loading, role } = useAuth();
+
+  if (loading) {
+    return <LoadingView />;
+  }
+  
+  // If the user is NOT logged in, redirect to the Auth flow
+  if (!session) {
+    return <Redirect href="/auth" />;
+  }
+
+  // If the user IS logged in, redirect based on their role
+  if (role === 'landlord') {
+    return <Redirect href="/landload" />;
+  }
+  
+  if (role === 'tenant') {
+    return <Redirect href="/Tenant" />;
+  }
+
+  // Fallback for logged-in user without a set role (e.g., initial login)
+  // We can redirect to a role selection/onboarding screen here.
+  return <Redirect href="/auth" />; // Redirect to a placeholder for now
+};
+
+export default RootLayout;
